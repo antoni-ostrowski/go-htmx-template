@@ -22,11 +22,11 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
-// DefaultDeps builds the process-wide deps: the default slog logger (fanned
-// out to stderr + OTLP by main.go) and noop-safe OTel instruments.
+// DefaultDeps builds the process-wide deps: noop-safe OTel instruments.
+// Logging is via slog package funcs (backed by slog.Default, fanned out
+// to stderr + OTLP by main.go).
 func DefaultDeps(service string) handlers.Deps {
 	return handlers.Deps{
-		Logger: slog.Default(),
 		Tel: &handlers.Telemetry{
 			Tracer: otel.Tracer(service),
 			Meter:  otel.Meter(service),
@@ -54,7 +54,7 @@ func BindAppHooks(app core.App, d handlers.Deps) {
 	// via=handlers) instead of echoing them back.
 	app.OnModelCreate(core.LogsTableName).BindFunc(func(e *core.ModelEvent) error {
 		if l, ok := e.Model.(*core.Log); ok && l.Data["via"] != "handlers" {
-			slog.Default().Info("pocketbase",
+			slog.Info("pocketbase",
 				"message", l.Message, "level", l.Level, "data", l.Data)
 		}
 		return e.Next()
@@ -120,8 +120,12 @@ func ensureDevSuperuser(app core.App) error {
 // ctx (so the obs log handler fans out to the dashboard) and wraps the
 // request in a span named after the matched route pattern (falling back to
 // method + path), so all routes don't collapse into one span name.
+// Static assets skip tracing entirely: high volume, zero value.
 func otelMiddleware(d handlers.Deps) func(e *core.RequestEvent) error {
 	return func(e *core.RequestEvent) error {
+		if strings.HasPrefix(e.Request.URL.Path, "/static/") {
+			return e.Next()
+		}
 		name := e.Request.Method + " " + e.Request.URL.Path
 		if p := e.Request.Pattern; p != "" {
 			name = p

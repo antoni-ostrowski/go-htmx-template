@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -38,6 +39,10 @@ func handleSignup(d handlers.Deps) func(e *core.RequestEvent) error {
 			return handlers.RenderWithCode(e, templates.Signup("password must be at least 8 characters"), http.StatusUnprocessableEntity)
 		}
 		app := e.App
+		// 409 on taken email leaks existence (enumeration). Intentional
+		// here: signup UX like GitHub does the same; login stays generic.
+		// If you need privacy, return 422 "could not create account" for
+		// both branches instead.
 		if _, err := app.FindAuthRecordByEmail("users", email); err == nil {
 			return handlers.RenderWithCode(e, templates.Signup("email is taken"), http.StatusConflict)
 		}
@@ -50,7 +55,7 @@ func handleSignup(d handlers.Deps) func(e *core.RequestEvent) error {
 		record.Set("password", password)
 		if err := app.Save(record); err != nil {
 			// Usually a validation error (bad email format, duplicate race).
-			d.Logger.DebugContext(e.Request.Context(), "signup save failed", "err", err)
+			slog.DebugContext(e.Request.Context(), "signup save failed", "err", err)
 			return handlers.RenderWithCode(e, templates.Signup("could not create account"), http.StatusUnprocessableEntity)
 		}
 		if err := login(e, record); err != nil {

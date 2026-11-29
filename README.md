@@ -118,9 +118,9 @@ Alpine.js — one less dependency for the same job.
 OTel traces (one span per route, named by pattern) + logs via OTLP/HTTP,
 stderr JSON always on. No endpoint set → noop, app runs on stderr logs.
 PB system logs are forwarded into the same pipeline; handler logs fan out
-from the single `Deps.Logger` (built once in `main.go` via
-`obs.NewLogHandler`): the server middleware stashes the PB app in the
-request ctx, so `d.Logger.InfoContext(ctx, ...)` lands on stderr/OTLP
+from `slog.Default` (set once in `main.go` via `obs.NewLogHandler`): the
+server middleware stashes the PB app in the request ctx, so
+`slog.InfoContext(ctx, ...)` lands on stderr/OTLP
 immediately and in the PB dashboard batched (tagged `via=handlers`, which
 the forwarder skips instead of echoing back).
 

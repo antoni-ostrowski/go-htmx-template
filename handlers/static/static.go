@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 
 	assets "go-htmx-template/static"
 
@@ -24,7 +25,15 @@ type cachedAsset struct {
 	etag       string
 }
 
-var cache = loadAll()
+var (
+	cacheOnce sync.Once
+	cache     map[string]cachedAsset
+)
+
+func getCache() map[string]cachedAsset {
+	cacheOnce.Do(func() { cache = loadAll() })
+	return cache
+}
 
 func loadAll() map[string]cachedAsset {
 	out := map[string]cachedAsset{}
@@ -84,7 +93,7 @@ func Register(se *core.ServeEvent) {
 			return e.NotFoundError("not found", nil)
 		}
 		p = path.Clean(p)
-		a, ok := cache[p]
+		a, ok := getCache()[p]
 		if !ok {
 			return e.NotFoundError("not found", nil)
 		}

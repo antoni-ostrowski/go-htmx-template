@@ -7,6 +7,8 @@ package auth
 
 import (
 	"net/http"
+	"os"
+	"strings"
 
 	"go-htmx-template/handlers"
 
@@ -21,6 +23,12 @@ const CookieName = "pb_auth"
 
 const cookieMaxAge = 7 * 24 * 60 * 60
 
+// secureCookie reports whether auth cookies should carry the Secure flag.
+// True in production (HTTPS); false in dev so http://127.0.0.1:8080 works.
+func secureCookie() bool {
+	return strings.EqualFold(os.Getenv("APP_ENV"), "production")
+}
+
 // login issues a fresh auth token for record and stores it in the cookie.
 func login(e *core.RequestEvent, record *core.Record) error {
 	token, err := record.NewAuthToken()
@@ -33,12 +41,14 @@ func login(e *core.RequestEvent, record *core.Record) error {
 		Path:     "/",
 		MaxAge:   cookieMaxAge,
 		SameSite: http.SameSiteLaxMode,
+		Secure:   secureCookie(),
 	})
 	return nil
 }
 
 // logout clears the auth cookie. PB tokens are stateless, so there is no
 // server-side session to destroy — forgetting the token is the logout.
+// Secure must match login or browsers keep the cookie.
 func logout(e *core.RequestEvent) {
 	http.SetCookie(e.Response, &http.Cookie{
 		Name:     CookieName,
@@ -46,6 +56,7 @@ func logout(e *core.RequestEvent) {
 		Path:     "/",
 		MaxAge:   -1,
 		SameSite: http.SameSiteLaxMode,
+		Secure:   secureCookie(),
 	})
 }
 

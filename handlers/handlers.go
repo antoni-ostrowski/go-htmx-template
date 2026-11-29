@@ -20,13 +20,13 @@ import (
 )
 
 // Deps carries process-wide dependencies, built once by the caller.
-// Logger is the fan-out logger from obs.NewLogHandler: handlers call it with
-// the request ctx (which carries the PB app) and records land on stderr +
-// OTLP immediately and in the PB dashboard batched. Request-scoped state
-// (auth record) always comes from *core.RequestEvent, never from here.
+// Logging uses slog package functions (backed by slog.Default, the fan-out
+// handler from obs.NewLogHandler, set once in main.go): handlers log with the request ctx (which carries
+// the PB app) and records land on stderr + OTLP immediately and in the PB
+// dashboard batched. Request-scoped state (auth record) always comes from
+// *core.RequestEvent, never from here.
 type Deps struct {
-	Logger *slog.Logger
-	Tel    *Telemetry
+	Tel *Telemetry
 }
 
 type Telemetry struct {
@@ -68,10 +68,10 @@ func WriteError(e *core.RequestEvent, opts WriteErrorOpts) error {
 	}
 
 	if opts.Code >= 500 {
-		slog.Default().ErrorContext(e.Request.Context(), "handler error",
+		slog.ErrorContext(e.Request.Context(), "handler error",
 			"method", e.Request.Method, "path", e.Request.URL.Path, "status", opts.Code, "err", opts.Err)
 	} else {
-		slog.Default().DebugContext(e.Request.Context(), "handler error",
+		slog.DebugContext(e.Request.Context(), "handler error",
 			"method", e.Request.Method, "path", e.Request.URL.Path, "status", opts.Code, "err", opts.Err)
 	}
 
@@ -129,7 +129,7 @@ func RedirectWithCode(e *core.RequestEvent, loc string, code int) error {
 
 func redirect(e *core.RequestEvent, loc string, htmxCode int) error {
 	htmx := e.Request.Header.Get("HX-Request") == "true"
-	slog.Default().InfoContext(e.Request.Context(), "redirect",
+	slog.InfoContext(e.Request.Context(), "redirect",
 		"method", e.Request.Method, "path", e.Request.URL.Path, "loc", loc, "htmx", htmx)
 	if htmx {
 		e.Response.Header().Set("HX-Redirect", loc)

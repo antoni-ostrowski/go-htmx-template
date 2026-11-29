@@ -18,9 +18,10 @@ import (
 const service = "go-htmx-template"
 
 func main() {
-	slog.SetDefault(slog.New(obs.NewLogHandler(service)))
-
+	// Setup OTel first: NewLogHandler captures the global LoggerProvider
+	// at construction, so the bridge must see the real provider, not noop.
 	otelShutdown, otelErr := obs.SetupOTelSDK(context.Background(), service)
+	slog.SetDefault(slog.New(obs.NewLogHandler(service)))
 	if otelErr != nil {
 		slog.Warn("otel disabled", "reason", otelErr)
 	} else {

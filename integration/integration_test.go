@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -19,10 +20,16 @@ import (
 	"go.opentelemetry.io/otel"
 )
 
+func TestMain(m *testing.M) {
+	// Handlers log via slog.Default; silence it so test output stays clean.
+	// main.go sets the real fan-out handler in prod the same way.
+	slog.SetDefault(slog.New(slog.DiscardHandler))
+	os.Exit(m.Run())
+}
+
 func testDeps() handlers.Deps {
 	return handlers.Deps{
-		Logger: slog.New(slog.DiscardHandler),
-		Tel:    &handlers.Telemetry{Tracer: otel.Tracer("test"), Meter: otel.Meter("test")},
+		Tel: &handlers.Telemetry{Tracer: otel.Tracer("test"), Meter: otel.Meter("test")},
 	}
 }
 
