@@ -11,7 +11,7 @@ templ Signup(errMsg string) {
 		<main class="mx-auto max-w-md px-4 py-10">
 			<h1 class="text-2xl font-semibold tracking-tight">sign up</h1>
 			if errMsg != "" {
-				<p class="mt-4 text-sm text-red-600">{ errMsg }</p>
+				<p class="mt-4 text-sm text-destructive">{ errMsg }</p>
 			}
 			<form method="post" action="/signup" class="mt-4 flex flex-col gap-2">
 				@inp.Input(inp.Props{
@@ -32,7 +32,7 @@ templ Signup(errMsg string) {
 					Sign up
 				}
 			</form>
-			<p class="mt-4 text-sm text-neutral-500">
+			<p class="mt-4 text-sm text-muted-foreground">
 				already have an account?
 				@btn.Button(btn.Props{Href: "/signin", Variant: btn.VariantLink, Size: btn.SizeSm, Class: "px-1 text-sm"}) {
 					sign in
@@ -48,7 +48,7 @@ templ Signin(errMsg string) {
 		<main class="mx-auto max-w-md px-4 py-10">
 			<h1 class="text-2xl font-semibold tracking-tight">sign in</h1>
 			if errMsg != "" {
-				<p class="mt-4 text-sm text-red-600">{ errMsg }</p>
+				<p class="mt-4 text-sm text-destructive">{ errMsg }</p>
 			}
 			<form method="post" action="/signin" class="mt-4 flex flex-col gap-2">
 				@inp.Input(inp.Props{
@@ -69,7 +69,7 @@ templ Signin(errMsg string) {
 					Sign in
 				}
 			</form>
-			<p class="mt-4 text-sm text-neutral-500">
+			<p class="mt-4 text-sm text-muted-foreground">
 				no account yet?
 				@btn.Button(btn.Props{Href: "/signup", Variant: btn.VariantLink, Size: btn.SizeSm, Class: "px-1 text-sm"}) {
 					sign up

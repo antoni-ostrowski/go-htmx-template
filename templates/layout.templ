@@ -1,6 +1,7 @@
 package templates
 
 import assets "go-htmx-template/static"
+import "go-htmx-template/templates/components/themeswitcher"
 
 // Layout is the single page shell every full page renders through:
 // doctype, head, stylesheet, htmx, and the bfcache reload guard.
@@ -17,6 +18,27 @@ templ Layout(title string) {
 			<link rel="stylesheet" href={ "/static/css/app.css?v=" + assets.Version }/>
 			<script src={ "/static/js/htmax.min.js?v=" + assets.Version }></script>
 			<script>
+				(function() {
+					// Get current theme preference (system, light, or dark)
+					function getThemePreference() {
+						return localStorage.getItem('theme') || 'system';
+					}
+					const preference = getThemePreference();
+					let isDark = false;
+					if (preference === 'system') {
+						// Use system preference
+						isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+					} else {
+						// Use explicit preference
+						isDark = preference === 'dark';
+					}
+					// Apply theme immediately to prevent flash
+					if (isDark) {
+						document.documentElement.classList.add('dark');
+					}
+				})();
+			</script>
+			<script>
 				document.addEventListener("htmx:response:error", function (evt) {
 					console.log("htmx error ctx:",  evt.detail.ctx);
 					console.log("htmx error err: ", evt.detail.error)
@@ -26,12 +48,15 @@ templ Layout(title string) {
 			</script>
 			<script>window.addEventListener("pageshow", function (e) { if (e.persisted) window.location.reload(); });</script>
 		</head>
-		<body class="bg-neutral-100 font-sans text-neutral-900 antialiased">
+		<body class="bg-background font-sans text-foreground antialiased">
+			<div class="fixed top-4 right-4">
+				@themeswitcher.ThemeSwitcher()
+			</div>
 			{ children... }
 		</body>
 	</html>
 }
 
 templ ErrorText(msg string) {
-	<span role="alert" class="text-sm text-red-600">{ msg }</span>
+	<span role="alert" class="text-sm text-destructive">{ msg }</span>
 }

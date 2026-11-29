@@ -15,8 +15,8 @@ templ Page(todos []Todo, email string) {
 		<main class="mx-auto max-w-xl px-4 py-10">
 			<h1 class="text-2xl font-semibold tracking-tight">todos</h1>
 			if email != "" {
-				<div class="mt-2 flex items-center justify-between text-sm text-neutral-500">
-					<span>signed in as <span class="font-medium text-neutral-700">{ email }</span></span>
+				<div class="mt-2 flex items-center justify-between text-sm text-muted-foreground">
+					<span>signed in as <span class="font-medium text-foreground">{ email }</span></span>
 					<form method="post" action="/signout">
 						@btn.Button(btn.Props{Type: btn.TypeSubmit, Variant: btn.VariantGhost, Size: btn.SizeSm}) {
 							sign out
@@ -35,7 +35,7 @@ templ Page(todos []Todo, email string) {
 						Name:        "title",
 						Placeholder: "What needs to be done?",
 						Required:    true,
-						Class:       "flex-1 bg-white",
+						Class:       "flex-1 bg-card",
 						Attributes:  templ.Attributes{"autocomplete": "off"},
 					})
 					@btn.Button(btn.Props{Type: btn.TypeSubmit}) {
@@ -52,11 +52,11 @@ templ Page(todos []Todo, email string) {
 					@btn.Button(btn.Props{Href: "/signup", Variant: btn.VariantOutline, Size: btn.SizeSm}) {
 						sign up
 					}
-					<span class="text-sm text-neutral-500">to manage todos</span>
+					<span class="text-sm text-muted-foreground">to manage todos</span>
 				</div>
 			}
 			@List(todos)
-			<p class="mt-6 text-xs text-neutral-400">Full page via GET /. Fragments via POST/DELETE /todos. Live updates via PB realtime.</p>
+			<p class="mt-6 text-xs text-muted-foreground">Full page via GET /. Fragments via POST/DELETE /todos. Live updates via PB realtime.</p>
 		</main>
 	}
 }
@@ -70,13 +70,13 @@ templ List(todos []Todo) {
 		hx-trigger="pb-todos-changed from:body"
 		hx-swap="outerHTML"
 		data-realtime-topic="todos/*"
-		class="mt-4 divide-y divide-neutral-200 rounded-md border border-neutral-200 bg-white"
+		class="mt-4 divide-y divide-border rounded-md border border-border bg-card"
 	>
 		for _, t := range todos {
 			@Item(t)
 		}
 		if len(todos) == 0 {
-			<li class="px-4 py-3 text-sm text-neutral-400">no todos yet — add one above</li>
+			<li class="px-4 py-3 text-sm text-muted-foreground">no todos yet — add one above</li>
 		}
 	</ul>
 }
@@ -93,8 +93,8 @@ templ Item(t Todo) {
 			},
 		}) {
 			if t.Done {
-				@icon.Check(icon.Props{Size: 16, Class: "shrink-0 text-neutral-400"})
-				<span class="text-neutral-400 line-through">{ t.Title }</span>
+				@icon.Check(icon.Props{Size: 16, Class: "shrink-0 text-muted-foreground"})
+				<span class="text-muted-foreground line-through">{ t.Title }</span>
 			} else {
 				@icon.Circle(icon.Props{Size: 16, Class: "shrink-0"})
 				<span>{ t.Title }</span>
@@ -103,7 +103,7 @@ templ Item(t Todo) {
 		@btn.Button(btn.Props{
 			Variant: btn.VariantGhost,
 			Size:    btn.SizeIconSm,
-			Class:   "text-red-600 hover:text-red-700",
+			Class:   "text-destructive hover:text-destructive/80",
 			Attributes: templ.Attributes{
 				"hx-delete":  fmt.Sprintf("/todos/%s", t.ID),
 				"hx-target":  "#todo-list",
