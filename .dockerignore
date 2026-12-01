@@ -1,0 +1,7 @@
+.git
+pb_data/
+test_pb_data/
+tmp/
+.env.local
+*.log
+.DS_Store

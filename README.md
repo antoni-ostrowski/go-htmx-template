@@ -156,6 +156,19 @@ Behind a reverse proxy, forward proto/IP headers and allow long-lived SSE
 (`read_timeout 360s` for nginx). Set SMTP, rate limits, and the superuser
 IP whitelist in Settings before going live.
 
+### Docker
+
+`Dockerfile` (root) mirrors the local build: `debian:trixie` stages
+install mise first, then the toolchain via `mise install`, then
+`mise run build` — all installs cached with mounts. Runtime is
+`debian:trixie-slim` + the single binary.
+
+```bash
+docker build -t go-web-ref .
+docker run --rm -p 8080:8080 -v ./pb_data:/pb_data go-web-ref
+# dashboard: http://127.0.0.1:8080/_/
+```
+
 Tailwind via standalone CLI, no Node. Dev CSS is unminified (`mise run css-dev`, watched by air); prod CSS is minified (`mise run css-prod`, runs as part of `mise run build` → `tmp/app`).
 
 Cache-busting is a content hash: `assets.Version` hashes the embedded
