@@ -1,0 +1,347 @@
+package templates
+
+import btn "go-htmx-template/templates/components/button"
+import inp "go-htmx-template/templates/components/input"
+import icon "go-htmx-template/templates/components/icon"
+import assets "go-htmx-template/static"
+import "fmt"
+
+// DashboardLayout is the /d/ shell: top bar names the dashboard, shows the
+// org switcher + section nav + user. Every org page renders through it.
+templ DashboardLayout(orgs []OrgOption, current *OrgOption, email, role string) {
+	@Layout("dashboard") {
+		<header class="border-b border-border bg-card">
+			<div class="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3">
+				<a href="/d/" class="text-sm font-semibold tracking-tight">dashboard</a>
+				if current != nil {
+					<span class="text-sm text-muted-foreground">/</span>
+					<a href="/d/" class="text-sm font-medium" title="switch organization">{ current.Name }</a>
+					<nav class="ml-2 flex items-center gap-1 text-sm">
+						@btn.Button(btn.Props{Href: "/d/" + current.ID + "/", Variant: btn.VariantGhost, Size: btn.SizeSm}) {
+							Home
+						}
+						@btn.Button(btn.Props{Href: "/d/" + current.ID + "/todos", Variant: btn.VariantGhost, Size: btn.SizeSm}) {
+							Todos
+						}
+						@btn.Button(btn.Props{Href: "/d/" + current.ID + "/members", Variant: btn.VariantGhost, Size: btn.SizeSm}) {
+							Members
+						}
+						@btn.Button(btn.Props{Href: "/d/" + current.ID + "/invites", Variant: btn.VariantGhost, Size: btn.SizeSm}) {
+							Invites
+						}
+					</nav>
+				}
+				<div class="ml-auto flex items-center gap-2">
+					<span class="hidden text-xs text-muted-foreground sm:inline">
+						{ email }
+						if role != "" {
+							<span> · { role }</span>
+						}
+					</span>
+					<form method="post" action="/signout">
+						@btn.Button(btn.Props{Type: btn.TypeSubmit, Variant: btn.VariantGhost, Size: btn.SizeSm}) {
+							sign out
+						}
+					</form>
+				</div>
+			</div>
+		</header>
+		<main class="mx-auto max-w-3xl px-4 py-6">
+			{ children... }
+		</main>
+	}
+}
+
+templ OrgPicker(orgs []OrgOption, email, errMsg string) {
+	@Layout("your organizations") {
+		<main class="mx-auto max-w-xl px-4 py-10">
+			<h1 class="text-2xl font-semibold tracking-tight">your organizations</h1>
+			<p class="mt-1 text-sm text-muted-foreground">signed in as <span class="font-medium text-foreground">{ email }</span></p>
+			if errMsg != "" {
+				<p class="mt-4 text-sm text-destructive">{ errMsg }</p>
+			}
+			if len(orgs) == 0 {
+				<p class="mt-6 text-sm text-muted-foreground">no organizations yet — create the first one below.</p>
+			} else {
+				<ul class="mt-6 divide-y divide-border rounded-md border border-border bg-card">
+					for _, o := range orgs {
+						<li class="flex items-center justify-between gap-2 px-4 py-2.5">
+							<div>
+								<div class="text-sm font-medium">{ o.Name }</div>
+								<div class="text-xs text-muted-foreground">your role: { o.Role }</div>
+							</div>
+							@btn.Button(btn.Props{Href: "/d/" + o.ID + "/", Size: btn.SizeSm}) {
+								Open
+							}
+						</li>
+					}
+				</ul>
+			}
+			<form method="post" action="/d/orgs" class="mt-6 flex gap-2">
+				@inp.Input(inp.Props{
+					Name:        "name",
+					Placeholder: "new organization name",
+					Required:    true,
+					Class:       "flex-1",
+					Attributes:  templ.Attributes{"autocomplete": "off", "maxlength": "100"},
+				})
+				@btn.Button(btn.Props{Type: btn.TypeSubmit}) {
+					Create
+				}
+			</form>
+			<form method="post" action="/signout" class="mt-6">
+				@btn.Button(btn.Props{Type: btn.TypeSubmit, Variant: btn.VariantGhost, Size: btn.SizeSm}) {
+					sign out
+				}
+			</form>
+		</main>
+	}
+}
+
+templ OrgHome(org OrgOption, orgs []OrgOption, memberCount int, pendingInvites int, todoCount int) {
+	@DashboardLayout(orgs, &org, org.Email, org.Role) {
+		<h1 class="text-2xl font-semibold tracking-tight">{ org.Name }</h1>
+		<p class="mt-1 text-sm text-muted-foreground">your role: <span class="font-medium text-foreground">{ org.Role }</span></p>
+		<div class="mt-6 grid grid-cols-3 gap-2">
+			<div class="rounded-md border border-border bg-card px-4 py-3">
+				<div class="text-2xl font-semibold">{ fmt.Sprint(todoCount) }</div>
+				<div class="text-xs text-muted-foreground">todos</div>
+			</div>
+			<div class="rounded-md border border-border bg-card px-4 py-3">
+				<div class="text-2xl font-semibold">{ fmt.Sprint(memberCount) }</div>
+				<div class="text-xs text-muted-foreground">members</div>
+			</div>
+			<div class="rounded-md border border-border bg-card px-4 py-3">
+				<div class="text-2xl font-semibold">{ fmt.Sprint(pendingInvites) }</div>
+				<div class="text-xs text-muted-foreground">pending invites</div>
+			</div>
+		</div>
+		<div class="mt-6 flex flex-wrap gap-2">
+			@btn.Button(btn.Props{Href: "/d/" + org.ID + "/todos"}) {
+				Open todos
+			}
+			@btn.Button(btn.Props{Href: "/d/" + org.ID + "/members", Variant: btn.VariantOutline}) {
+				Members
+			}
+			@btn.Button(btn.Props{Href: "/d/" + org.ID + "/invites", Variant: btn.VariantOutline}) {
+				Invites
+			}
+		</div>
+	}
+}
+
+templ MembersPage(org OrgOption, orgs []OrgOption, email string, members []MemberRow, errMsg string) {
+	@DashboardLayout(orgs, &org, email, org.Role) {
+		<div class="flex items-center justify-between">
+			<h1 class="text-2xl font-semibold tracking-tight">members</h1>
+			@btn.Button(btn.Props{Href: "/d/" + org.ID + "/invites", Size: btn.SizeSm}) {
+				Invite someone
+			}
+		</div>
+		if errMsg != "" {
+			<p class="mt-4 text-sm text-destructive">{ errMsg }</p>
+		}
+		<ul class="mt-4 divide-y divide-border rounded-md border border-border bg-card">
+			for _, m := range members {
+				<li class="flex flex-wrap items-center gap-2 px-4 py-2.5">
+					<div class="min-w-0 flex-1">
+						<div class="truncate text-sm font-medium">{ m.Email }</div>
+						<div class="text-xs text-muted-foreground">
+							{ m.Role }
+							if m.IsSelf {
+								<span> · you</span>
+							}
+						</div>
+					</div>
+					if m.CanChangeRole {
+						<form method="post" action={ "/d/" + org.ID + "/members/" + m.ID + "/role" } class="flex items-center gap-1">
+							<select name="role" class="h-7 rounded-lg border border-input bg-background px-1 text-xs">
+								<option value="member" selected?={ m.Role == "member" }>member</option>
+								<option value="admin" selected?={ m.Role == "admin" }>admin</option>
+								if m.CanGrantOwner {
+									<option value="owner" selected?={ m.Role == "owner" }>owner</option>
+								}
+							</select>
+							@btn.Button(btn.Props{Type: btn.TypeSubmit, Variant: btn.VariantGhost, Size: btn.SizeSm}) {
+								Save
+							}
+						</form>
+					}
+					if m.CanRemove {
+						<form method="post" action={ "/d/" + org.ID + "/members/" + m.ID + "/remove" }>
+							@btn.Button(btn.Props{Type: btn.TypeSubmit, Variant: btn.VariantGhost, Size: btn.SizeSm, Class: "text-destructive hover:text-destructive/80"}) {
+								if m.IsSelf {
+									Leave
+								} else {
+									Remove
+								}
+							}
+						</form>
+					}
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ InvitesPage(org OrgOption, orgs []OrgOption, email string, invites []InviteRow, canInvite bool, errMsg string) {
+	@DashboardLayout(orgs, &org, email, org.Role) {
+		<div class="flex items-center justify-between">
+			<h1 class="text-2xl font-semibold tracking-tight">invites</h1>
+		</div>
+		<p class="mt-1 text-sm text-muted-foreground">links are tied to one email and expire after 48 hours. Resending replaces the old link.</p>
+		if errMsg != "" {
+			<p class="mt-4 text-sm text-destructive">{ errMsg }</p>
+		}
+		if canInvite {
+			<form method="post" action={ "/d/" + org.ID + "/invites" } class="mt-4 flex flex-wrap gap-2">
+				@inp.Input(inp.Props{
+					Name:        "email",
+					Type:        "email",
+					Placeholder: "teammate@example.com",
+					Required:    true,
+					Class:       "min-w-52 flex-1",
+					Attributes:  templ.Attributes{"autocomplete": "off"},
+				})
+				<select name="role" class="h-8 rounded-lg border border-input bg-background px-2 text-sm">
+					<option value="member">member</option>
+					<option value="admin">admin</option>
+					if org.Role == "owner" {
+						<option value="owner">owner</option>
+					}
+				</select>
+				@btn.Button(btn.Props{Type: btn.TypeSubmit}) {
+					Create invite
+				}
+			</form>
+		}
+		if len(invites) == 0 {
+			<p class="mt-6 text-sm text-muted-foreground">no invites yet.</p>
+		} else {
+			<ul class="mt-4 space-y-2">
+				for _, inv := range invites {
+					<li class="rounded-md border border-border bg-card px-4 py-3">
+						<div class="flex flex-wrap items-center gap-2">
+							<div class="min-w-0 flex-1">
+								<div class="truncate text-sm font-medium">{ inv.Email }</div>
+								<div class="text-xs text-muted-foreground">{ inv.Role } · { inv.Status }{ inv.ExpiresNote }</div>
+							</div>
+							if inv.Status == "pending" && canInvite {
+								<form method="post" action={ "/d/" + org.ID + "/invites/" + inv.ID + "/cancel" }>
+									@btn.Button(btn.Props{Type: btn.TypeSubmit, Variant: btn.VariantGhost, Size: btn.SizeSm}) {
+										Cancel
+									}
+								</form>
+							}
+						</div>
+						if inv.Status == "pending" {
+							<div class="mt-2 flex gap-2">
+								@inp.Input(inp.Props{
+									Value:    inv.Link,
+									ReadOnly: true,
+									Class:    "flex-1 font-mono text-xs",
+									Attributes: templ.Attributes{"onclick": "this.select()"},
+								})
+								@btn.Button(btn.Props{
+									Variant: btn.VariantOutline,
+									Size:    btn.SizeSm,
+									Attributes: templ.Attributes{
+										"onclick": "navigator.clipboard.writeText(window.location.origin+'" + inv.Link + "')",
+									},
+								}) {
+									Copy link
+								}
+							</div>
+						}
+					</li>
+				}
+			</ul>
+		}
+	}
+}
+
+// OrgTodosPage is the moved todo page, now org-scoped inside /d/.
+templ OrgTodosPage(org OrgOption, orgs []OrgOption, email string, todos []Todo, authorEmails map[string]string) {
+	@DashboardLayout(orgs, &org, email, org.Role) {
+		<h1 class="text-2xl font-semibold tracking-tight">todos</h1>
+		<p class="mt-1 text-sm text-muted-foreground">shared in <span class="font-medium text-foreground">{ org.Name }</span> — everyone in the org sees these.</p>
+		<form
+			hx-post={ "/d/" + org.ID + "/todos" }
+			hx-target="#todo-list"
+			hx-swap="outerHTML"
+			class="mt-4 flex gap-2"
+		>
+			@inp.Input(inp.Props{
+				Name:        "title",
+				Placeholder: "What needs to be done?",
+				Required:    true,
+				Class:       "flex-1 bg-card",
+				Attributes:  templ.Attributes{"autocomplete": "off"},
+			})
+			@btn.Button(btn.Props{Type: btn.TypeSubmit}) {
+				Add
+			}
+		</form>
+		<span id="form-err"></span>
+		@OrgTodoList(org.ID, todos, authorEmails)
+		<script src={ "/static/js/realtime.js?v=" + assets.Version }></script>
+	}
+}
+
+// OrgTodoList is the htmx fragment for org todos. data-realtime-topic is
+// collection-wide; PB API rules narrow events to this org's member.
+templ OrgTodoList(orgID string, todos []Todo, authorEmails map[string]string) {
+	<ul
+		id="todo-list"
+		hx-get={ "/d/" + orgID + "/todos-fragment" }
+		hx-trigger="pb-todos-changed from:body"
+		hx-swap="outerHTML"
+		data-realtime-topic="todos/*"
+		class="mt-4 divide-y divide-border rounded-md border border-border bg-card"
+	>
+		for _, t := range todos {
+			@OrgTodoItem(orgID, t, authorEmails[t.ID])
+		}
+		if len(todos) == 0 {
+			<li class="px-4 py-3 text-sm text-muted-foreground">no todos yet — add one above</li>
+		}
+	</ul>
+}
+
+templ OrgTodoItem(orgID string, t Todo, authorEmail string) {
+	<li class="flex items-center gap-2 px-3 py-1.5">
+		@btn.Button(btn.Props{
+			Variant: btn.VariantGhost,
+			Class:   "flex-1 justify-start font-normal",
+			Attributes: templ.Attributes{
+				"hx-post":   fmt.Sprintf("/d/%s/todos/%s/toggle", orgID, t.ID),
+				"hx-target": "#todo-list",
+				"hx-swap":   "outerHTML",
+			},
+		}) {
+			if t.Done {
+				@icon.Check(icon.Props{Size: 16, Class: "shrink-0 text-muted-foreground"})
+				<span class="text-muted-foreground line-through">{ t.Title }</span>
+			} else {
+				@icon.Circle(icon.Props{Size: 16, Class: "shrink-0"})
+				<span>{ t.Title }</span>
+			}
+		}
+		if authorEmail != "" {
+			<span class="hidden text-xs text-muted-foreground sm:inline" title="created by">{ authorEmail }</span>
+		}
+		@btn.Button(btn.Props{
+			Variant: btn.VariantGhost,
+			Size:    btn.SizeIconSm,
+			Class:   "text-destructive hover:text-destructive/80",
+			Attributes: templ.Attributes{
+				"hx-delete":  fmt.Sprintf("/d/%s/todos/%s", orgID, t.ID),
+				"hx-target":  "#todo-list",
+				"hx-swap":    "outerHTML",
+				"aria-label": fmt.Sprintf("delete %s", t.Title),
+			},
+		}) {
+			@icon.Trash2(icon.Props{Size: 16})
+		}
+	</li>
+}

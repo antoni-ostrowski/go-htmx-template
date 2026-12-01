@@ -6,14 +6,19 @@ import (
 )
 
 // Signup is FULL page. POST /signup re-renders it with errMsg on failure.
+// next carries a post-login bounce (e.g. an invite link); empty = /d/.
 templ Signup(errMsg string) {
+	@SignupWithNext(errMsg, "")
+}
+
+templ SignupWithNext(errMsg, next string) {
 	@Layout("sign up") {
 		<main class="mx-auto max-w-md px-4 py-10">
 			<h1 class="text-2xl font-semibold tracking-tight">sign up</h1>
 			if errMsg != "" {
 				<p class="mt-4 text-sm text-destructive">{ errMsg }</p>
 			}
-			<form method="post" action="/signup" class="mt-4 flex flex-col gap-2">
+			<form method="post" action={ "/signup" + nextQuery(next) } class="mt-4 flex flex-col gap-2">
 				@inp.Input(inp.Props{
 					Name: "email",
 					Type: "email",
@@ -34,7 +39,7 @@ templ Signup(errMsg string) {
 			</form>
 			<p class="mt-4 text-sm text-muted-foreground">
 				already have an account?
-				@btn.Button(btn.Props{Href: "/signin", Variant: btn.VariantLink, Size: btn.SizeSm, Class: "px-1 text-sm"}) {
+				@btn.Button(btn.Props{Href: "/signin" + nextQuery(next), Variant: btn.VariantLink, Size: btn.SizeSm, Class: "px-1 text-sm"}) {
 					sign in
 				}
 			</p>
@@ -44,13 +49,17 @@ templ Signup(errMsg string) {
 
 // Signin is FULL page. POST /signin re-renders it with errMsg on failure.
 templ Signin(errMsg string) {
+	@SigninWithNext(errMsg, "")
+}
+
+templ SigninWithNext(errMsg, next string) {
 	@Layout("sign in") {
 		<main class="mx-auto max-w-md px-4 py-10">
 			<h1 class="text-2xl font-semibold tracking-tight">sign in</h1>
 			if errMsg != "" {
 				<p class="mt-4 text-sm text-destructive">{ errMsg }</p>
 			}
-			<form method="post" action="/signin" class="mt-4 flex flex-col gap-2">
+			<form method="post" action={ "/signin" + nextQuery(next) } class="mt-4 flex flex-col gap-2">
 				@inp.Input(inp.Props{
 					Name: "email",
 					Type: "email",
@@ -71,10 +80,24 @@ templ Signin(errMsg string) {
 			</form>
 			<p class="mt-4 text-sm text-muted-foreground">
 				no account yet?
-				@btn.Button(btn.Props{Href: "/signup", Variant: btn.VariantLink, Size: btn.SizeSm, Class: "px-1 text-sm"}) {
+				@btn.Button(btn.Props{Href: "/signup" + nextQuery(next), Variant: btn.VariantLink, Size: btn.SizeSm, Class: "px-1 text-sm"}) {
 					sign up
 				}
 			</p>
 		</main>
 	}
+}
+
+func nextQuery(next string) string {
+	if next == "" {
+		return ""
+	}
+	// Only local paths bounce (open-redirect guard); handlers re-check.
+	if len(next) < 1 || next[0] != '/' || (len(next) > 1 && next[1] == '/') {
+		return ""
+	}
+	if next == "/signin" || next == "/signup" || next == "/signout" {
+		return ""
+	}
+	return "?next=" + next
 }
