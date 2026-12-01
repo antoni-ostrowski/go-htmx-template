@@ -32,10 +32,10 @@ does; there use `mise run superuser -- you@example.com`.
 main.go       slog default + OTel, then PocketBase app.Start
 server/       BindAppHooks: OTel span middleware, PB-log forwarder, domains
 handlers/     shared Deps + Render/WriteError/Redirect helpers (PB flavored)
-handlers/todo one package per domain, Register(se, Deps) on the PB router
-handlers/auth email+password on the users auth collection, pb_auth cookie
+handlers/todo org-scoped todos, one package per domain, Register(se, Deps)
+handlers/auth email+password on users, pb_auth cookie, orgs + invites
 migrations/   EnsureCollections + generated files, compiled in, applied on serve
-templates/    layout + pages (todos, auth) + components/ (shadcn-templ)
+templates/    layout + pages (todos, dashboard, invites, auth) + components/
 static/       css input, vendored htmx, realtime.js bridge, embedded assets
 obs/          OTel setup + log handler
 integration/  ApiScenario tests against isolated temp SQLite
@@ -55,6 +55,50 @@ the `Authorization` header first (API + realtime clients), then the cookie
 (browser pages). Logout is stateless — forgetting the token is the logout.
 OAuth2, OTP, MFA, and password reset are available as collection options.
 
+`?next=` bounces post-login (invite links use it): only `/d/...` and
+`/invites/...` targets are honored, everything else falls back to `/d/`.
+
+## Orgs + dashboard (`/d/`)
+
+Multi-org with roles `owner/admin/member`. PocketBase has no native orgs,
+so these are three base collections with locked API rules — every read and
+write goes through `handlers/auth/org.go` helpers (lib-style: `CreateOrg`,
+`InviteMember`, `AcceptInvite`, `RequireOrgMember`, ...), never from the
+client directly:
+
+```text
+organizations  name, createdBy -> users
+org_members    organization -> organizations, user -> users, role
+org_invites    organization, email, role, token (secret), status,
+               expiresAt (48h), inviter -> users, acceptedBy -> users
+todos          organization -> organizations, owner (= creator), title, done
+```
+
+Routes: `/` is the front door (anon pitch, members bounce to `/d/`),
+`/d/` is the org picker + create form, `/d/{orgId}/` home,
+`/d/{orgId}/todos|members|invites` the sections. Every page renders
+through `DashboardLayout`: top bar names the dashboard, links the org
+name to the picker, and shows section nav + user email/role + sign-out.
+
+Invites are link-based and email-bound: `POST /d/{id}/invites` takes an
+email + role, the new token invalidates older pending ones for that
+email (resend = re-invite, copy the fresh link — MVP shows it in the
+invites list, no SMTP wired). `GET /invites/{token}` is one screen:
+logged-out visitors get sign-in/create-account bouncing back via
+`?next=` (email locked to the invite), logged-in members see an
+already-a-member shortcut, wrong-email sessions get a hard block
+(sign out first). Accept is login-gated — the token alone never creates
+membership without proving the invited address.
+
+Permissions: `member` reads + todos CRUD; `admin` adds invites
+(member/admin), cancels, removes non-owners, flips member/admin;
+`owner` additionally invites/promotes owners, removes admins, deletes
+(none yet — no org delete/transfer UI). Last-owner demote/remove fails.
+
+Realtime on org todo lists reuses `data-realtime-topic="todos/*"`: the
+collection API rule only delivers rows whose
+`organization.org_members_via_organization.user` includes the caller.
+
 ## Realtime
 
 PB streams record events over `/api/realtime` (SSE, governed by the
@@ -69,7 +113,7 @@ To make any list live, three things:
 ```html
 <ul
   id="todo-list"
-  hx-get="/todos-fragment"
+  hx-get="/d/{orgId}/todos-fragment"
   hx-trigger="pb-todos-changed from:body"
   hx-swap="outerHTML"
   data-realtime-topic="todos/*"
@@ -87,12 +131,12 @@ To make any list live, three things:
 3. A fragment route returning just the list HTML:
 
 ```go
-se.Router.GET("/todos-fragment", auth.RequireAuth(func(e *core.RequestEvent) error {
-    todos, err := listTodos(e.App, e.Auth.Id)
+se.Router.GET("/d/{orgId}/todos-fragment", auth.RequireOrgMember()(func(e *core.RequestEvent) error {
+    todos, _, err := listTodos(e.App, orgIDFrom(e))
     if err != nil {
         return handlers.WriteError(e, handlers.WriteErrorOpts{Err: err, Code: http.StatusInternalServerError})
     }
-    return handlers.Render(e, templates.List(todos))
+    return handlers.Render(e, templates.OrgTodoList(orgIDFrom(e), todos, authorsFrom(e)))
 }))
 ```
 

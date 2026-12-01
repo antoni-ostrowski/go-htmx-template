@@ -1,0 +1,106 @@
+package templates
+
+import btn "go-htmx-template/templates/components/button"
+import inp "go-htmx-template/templates/components/input"
+
+// InviteDead covers unknown, canceled, rejected, and expired links with
+// one generic page: no probing, no retry guessing.
+templ InviteDead(reason string) {
+	@Layout("invite") {
+		<main class="mx-auto max-w-md px-4 py-10">
+			<h1 class="text-2xl font-semibold tracking-tight">invite unavailable</h1>
+			<p class="mt-2 text-sm text-muted-foreground">{ reason }</p>
+			<div class="mt-6">
+				@btn.Button(btn.Props{Href: "/d/", Variant: btn.VariantOutline, Size: btn.SizeSm}) {
+					Go to dashboard
+				}
+			</div>
+		</main>
+	}
+}
+
+// InviteAnon is the logged-out screen: who invited you + locked email +
+// sign-in/up entry points that bounce back to the invite (next).
+templ InviteAnon(orgName, email, token string) {
+	@Layout("you are invited") {
+		<main class="mx-auto max-w-md px-4 py-10">
+			<h1 class="text-2xl font-semibold tracking-tight">you are invited</h1>
+			<p class="mt-2 text-sm text-muted-foreground">
+				<span class="font-medium text-foreground">{ orgName }</span> invited
+				<span class="font-medium text-foreground">{ email }</span>.
+				Sign in (or create the account for that email) to accept.
+			</p>
+			<div class="mt-6 flex flex-col gap-2">
+				@btn.Button(btn.Props{Href: "/signin?next=/invites/" + token}) {
+					Sign in to accept
+				}
+				@btn.Button(btn.Props{Href: "/signup?next=/invites/" + token, Variant: btn.VariantOutline}) {
+					Create account
+				}
+			</div>
+			<p class="mt-4 text-xs text-muted-foreground">the invite is locked to { email } — use that address.</p>
+		</main>
+	}
+}
+
+// InviteReady is the logged-in accept screen. WrongEmail is set when the
+// session email doesn't match the invite (hard block, sign out first).
+templ InviteReady(orgName, inviteEmail, sessionEmail, role, token, errMsg string, wrongEmail bool) {
+	@Layout("accept invite") {
+		<main class="mx-auto max-w-md px-4 py-10">
+			<h1 class="text-2xl font-semibold tracking-tight">accept invite</h1>
+			<p class="mt-2 text-sm text-muted-foreground">
+				<span class="font-medium text-foreground">{ orgName }</span> invited you as <span class="font-medium text-foreground">{ role }</span>.
+			</p>
+			if errMsg != "" {
+				<p class="mt-4 text-sm text-destructive">{ errMsg }</p>
+			}
+			if wrongEmail {
+				<p class="mt-4 rounded-md border border-border bg-card px-4 py-3 text-sm">
+					this invite is for <span class="font-medium">{ inviteEmail }</span>, but you are signed in as <span class="font-medium">{ sessionEmail }</span>.
+					Sign out and sign in with the invited address.
+				</p>
+				<form method="post" action="/signout" class="mt-4">
+					@btn.Button(btn.Props{Type: btn.TypeSubmit, Variant: btn.VariantOutline}) {
+						Sign out
+					}
+				</form>
+			} else {
+				<form class="mt-4 flex flex-col gap-2">
+					@inp.Input(inp.Props{
+						Value:    inviteEmail,
+						Disabled: true,
+						Attributes: templ.Attributes{"aria-label": "invited email"},
+					})
+				</form>
+				<div class="mt-4 flex gap-2">
+					<form method="post" action={ "/invites/" + token + "/accept" }>
+						@btn.Button(btn.Props{Type: btn.TypeSubmit}) {
+							Accept invite
+						}
+					</form>
+					<form method="post" action={ "/invites/" + token + "/reject" }>
+						@btn.Button(btn.Props{Type: btn.TypeSubmit, Variant: btn.VariantOutline}) {
+							Decline
+						}
+					</form>
+				</div>
+			}
+		</main>
+	}
+}
+
+// InviteAlreadyMember: the email is already in the org.
+templ InviteAlreadyMember(orgName, orgID string) {
+	@Layout("already a member") {
+		<main class="mx-auto max-w-md px-4 py-10">
+			<h1 class="text-2xl font-semibold tracking-tight">already a member</h1>
+			<p class="mt-2 text-sm text-muted-foreground">you are already in <span class="font-medium text-foreground">{ orgName }</span>.</p>
+			<div class="mt-6">
+				@btn.Button(btn.Props{Href: "/d/" + orgID + "/"}) {
+					Go to organization
+				}
+			</div>
+		</main>
+	}
+}

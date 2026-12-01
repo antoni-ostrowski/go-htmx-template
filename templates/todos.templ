@@ -44,6 +44,8 @@ templ Page(todos []Todo, email string) {
 				</form>
 				<span id="form-err"></span>
 				<script src={ "/static/js/realtime.js?v=" + assets.Version }></script>
+			@List(todos)
+			<p class="mt-6 text-xs text-muted-foreground">Live updates via PB realtime.</p>
 			} else {
 				<div class="mt-2 flex items-center gap-2">
 					@btn.Button(btn.Props{Href: "/signin", Size: btn.SizeSm}) {
@@ -55,8 +57,6 @@ templ Page(todos []Todo, email string) {
 					<span class="text-sm text-muted-foreground">to manage todos</span>
 				</div>
 			}
-			@List(todos)
-			<p class="mt-6 text-xs text-muted-foreground">Full page via GET /. Fragments via POST/DELETE /todos. Live updates via PB realtime.</p>
 		</main>
 	}
 }
